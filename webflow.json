@@ -1,0 +1,13 @@
+{
+  "name": "html-converter-app",
+  "publicDir": "public",
+  "size": "default",
+  "apiVersion": "2",
+  "telemetry": {
+    "global": {
+      "allowTelemetry": true,
+      "lastPrompted": 1781527040236,
+      "version": "2.1.0"
+    }
+  }
+}
