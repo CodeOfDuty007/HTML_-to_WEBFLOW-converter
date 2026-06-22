@@ -3,7 +3,6 @@
     "outDir": "public",
     "target": "ES2017",
     "lib": ["DOM", "DOM.Iterable", "ES2017"],
-    "typeRoots": ["./node_modules/@types", "./node_modules/@webflow"],
     "jsx": "react-jsx",
     "esModuleInterop": true,
     "baseUrl": "./",
