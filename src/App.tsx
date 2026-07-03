@@ -246,7 +246,10 @@ function App() {
           for (const [key, value] of Object.entries(node.attributes)) {
              let safeValue = value as string;
              if (safeValue.includes('http://')) safeValue = safeValue.replace('http://', 'https://');
-             if (key !== 'style' && key !== 'class') {
+             if (key === 'style') {
+                 const bgMatch = safeValue.match(/background-image\s*:\s*(url\([^)]+\))/);
+                 if (bgMatch) inlineBgImage = bgMatch[1];
+             } else if (key !== 'class') {
                  await liveNode.setAttribute(key, safeValue); // Awaited attribute
              }
           }
