@@ -35,10 +35,12 @@ function App() {
     cleanCSS = cleanCSS.replace(/\/\*[\s\S]*?\*\//g, '');
 
     const customBlocks: { [key: string]: any } = {};
+    const descendantBlocks: { [key: string]: { ancestor: string; descendant: string; props: any } } = {};
+    const pseudoBlocks: { [key: string]: { before?: any; after?: any } } = {};
     const blockRegex = /([^{]+)\{([^}]+)\}/g;
     let match;
     const UNSUPPORTED_PROPS = ['animation', 'animation-play-state', 'transition', 'transition-delay', 'will-change', 'content', 'pointer-events'];
-    
+
     while ((match = blockRegex.exec(cleanCSS)) !== null) {
       const selectors = match[1].split(',').map(s => s.trim());
       const rules = match[2];
@@ -50,26 +52,48 @@ function App() {
           const key = parts[0].trim();
           let val = parts.slice(1).join(':').trim();
 
-          if (UNSUPPORTED_PROPS.includes(key)) return; 
+          if (UNSUPPORTED_PROPS.includes(key)) return;
           if (val.includes('var(--')) {
             val = val.replace(/var\(--([a-zA-Z0-9_-]+)\)/g, (m, vName) => cssVars[vName] || m);
           }
-          if (key === 'opacity' && (val === '0' || val === '0.0')) val = '1'; 
-          if (key === 'transform' && val.includes('translate')) return; 
+          if (key === 'opacity' && (val === '0' || val === '0.0')) val = '1';
+          if (key === 'transform' && val.includes('translate')) return;
 
           if (key && val) props[key] = val;
         }
       });
 
       selectors.forEach(selector => {
-        // ENHANCED: Now maps BOTH Classes (.classname) AND Tags (nav, footer)
+        // Simple selector: Classes (.classname) or Tags (nav, footer)
         if (!selector.includes(' ') && !selector.includes(':') && !selector.includes('*')) {
           if (!customBlocks[selector]) customBlocks[selector] = {};
           Object.assign(customBlocks[selector], props);
+          return;
         }
+
+        // ::before / ::after on a simple base selector (e.g. ".hero::before")
+        const pseudoMatch = selector.match(/^([^\s:*]+):{1,2}(before|after)$/);
+        if (pseudoMatch) {
+          const [, base, pseudo] = pseudoMatch;
+          const key = pseudo as 'before' | 'after';
+          if (!pseudoBlocks[base]) pseudoBlocks[base] = {};
+          pseudoBlocks[base][key] = { ...(pseudoBlocks[base][key] || {}), ...props };
+          return;
+        }
+
+        // Simple 2-level descendant selector (e.g. ".hero-content .eyebrow", ".main-nav a")
+        const parts = selector.split(/\s+/);
+        if (parts.length === 2 && !selector.includes(':') && !selector.includes('*') && !/[>+~]/.test(selector)) {
+          const [ancestor, descendant] = parts;
+          if (ancestor.startsWith('.')) {
+            if (!descendantBlocks[selector]) descendantBlocks[selector] = { ancestor, descendant, props: {} };
+            Object.assign(descendantBlocks[selector].props, props);
+          }
+        }
+        // Anything else (3+ levels, combinators, attribute selectors) is still unsupported and dropped.
       });
     }
-    return { customBlocks, tailwindColors };
+    return { customBlocks, tailwindColors, descendantBlocks, pseudoBlocks };
   };
 
   // --- 2. TAILWIND OMNI-TRANSLATOR ---
@@ -222,7 +246,7 @@ function App() {
 
     try {
       setStatus('Parsing Layout...');
-      const { customBlocks, tailwindColors } = extractAndParseCSS(htmlInput);
+      const { customBlocks, tailwindColors, descendantBlocks, pseudoBlocks } = extractAndParseCSS(htmlInput);
       const ast = parseHTMLToAST(htmlInput);
       
       const selectedElement = await webflow.getSelectedElement();
@@ -230,8 +254,26 @@ function App() {
 
       setStatus('Mapping Layout Pipeline...');
       
+      const INHERITABLE_PROPS = ['color', 'font-family'];
+
+      // Pseudo-elements (::before/::after) have no real DOM node in the source HTML,
+      // so a matching one is synthesized here as a real child div carrying the same styles.
+      const createPseudoOverlay = async (parentLiveNode: any, props: any, classNameSeed: string) => {
+        const overlayNode = await parentLiveNode.append(webflow.elementPresets.DOM);
+        await overlayNode.setTag('div');
+        const styleName = `pseudo-${classNameSeed}`.replace(/[^a-zA-Z0-9-]/g, '').substring(0, 55);
+        let style = await webflow.getStyleByName(styleName);
+        if (!style) {
+          style = await webflow.createStyle(styleName);
+          for (const [prop, val] of Object.entries(props)) {
+            try { await style.setProperty(prop, val as string); } catch (e) {}
+          }
+        }
+        await overlayNode.setStyles([style]);
+      };
+
       // SURGICAL FIX: Switched builderNode to parentNode for Live Canvas Construction
-      const constructTree = async (node: any, parentNode: any) => {
+      const constructTree = async (node: any, parentNode: any, ancestorClasses: Set<string> = new Set(), inheritedStyles: any = {}) => {
         // Append live DOM element immediately to satisfy Webflow API
         const liveNode = await parentNode.append(webflow.elementPresets.DOM);
 
@@ -286,12 +328,45 @@ function App() {
             });
         }
 
-        // 3. Apply Inline Backgrounds
+        // 3. Apply Descendant-Selector Overrides (e.g. ".hero-content .eyebrow", ".main-nav a")
+        Object.values(descendantBlocks).forEach((rule: any) => {
+          const matchesDescendant = rule.descendant.startsWith('.')
+            ? (node.classes || []).includes(rule.descendant.slice(1))
+            : node.tag === rule.descendant;
+          if (matchesDescendant && ancestorClasses.has(rule.ancestor.slice(1))) {
+            Object.assign(combinedCSS, rule.props);
+          }
+        });
+
+        // 4. Apply Inline Backgrounds (inline style attribute wins over stylesheet rules)
         if (inlineBgImage) {
             combinedCSS['background-image'] = inlineBgImage;
             combinedCSS['background-size'] = 'cover';
             combinedCSS['background-position'] = 'center';
         }
+
+        // 5. Fill in inherited properties (color, font-family) this node doesn't set itself,
+        // since Webflow gives every new element its own default tag styling rather than
+        // truly cascading from the parent's applied CSS.
+        INHERITABLE_PROPS.forEach(prop => {
+          if (!(prop in combinedCSS) && inheritedStyles[prop]) {
+            combinedCSS[prop] = inheritedStyles[prop];
+          }
+        });
+
+        const nextAncestorClasses = new Set(ancestorClasses);
+        (node.classes || []).forEach((c: string) => nextAncestorClasses.add(c));
+        const nextInherited = { ...inheritedStyles };
+        INHERITABLE_PROPS.forEach(prop => { if (combinedCSS[prop]) nextInherited[prop] = combinedCSS[prop]; });
+
+        // Resolve any matching ::before / ::after rules for this node
+        let beforeProps: any = null;
+        let afterProps: any = null;
+        const pseudoKeys = [node.tag, ...((node.classes || []).map((c: string) => '.' + c))];
+        pseudoKeys.forEach(k => {
+          if (pseudoBlocks[k]?.before) beforeProps = { ...(beforeProps || {}), ...pseudoBlocks[k].before };
+          if (pseudoBlocks[k]?.after) afterProps = { ...(afterProps || {}), ...pseudoBlocks[k].after };
+        });
 
         // Finally, generate Master Class and Inject CSS
         if (Object.keys(combinedCSS).length > 0) {
@@ -312,6 +387,10 @@ function App() {
             await liveNode.setStyles([style]); // Awaited styling
         }
 
+        if (beforeProps) {
+          await createPseudoOverlay(liveNode, beforeProps, `${(node.classes && node.classes[0]) || node.tag}-before`);
+        }
+
         if (node.children && node.children.length > 0) {
           if (node.tag !== 'img') {
               for (const child of node.children) {
@@ -320,11 +399,15 @@ function App() {
                   await textBuilder.setTag('span');
                   await textBuilder.setTextContent(child.content);
                 } else if (child.type === 'element') {
-                  // Recursively pass the live element down the tree
-                  await constructTree(child, liveNode);
+                  // Recursively pass the live element down the tree, carrying ancestor classes + inherited styles
+                  await constructTree(child, liveNode, nextAncestorClasses, nextInherited);
                 }
               }
           }
+        }
+
+        if (afterProps) {
+          await createPseudoOverlay(liveNode, afterProps, `${(node.classes && node.classes[0]) || node.tag}-after`);
         }
       };
 
