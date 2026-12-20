@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="248" viewBox="0 0 1120 248" role="img" aria-labelledby="title" fill="none">
+<title id="title">Markup to editable Webflow elements</title>
+<defs>
+  <linearGradient id="bg" x1="0%" x2="100%" y1="10%" y2="85%"><stop stop-color="#10203e"/><stop offset="56%" stop-color="#263e73"/><stop offset="100%" stop-color="#142e46"/></linearGradient>
+  <clipPath id="edge"><rect width="1120" height="248" rx="24"/></clipPath>
+</defs>
+<style>
+.tone{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.float{animation:float 4s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scaleY(.8)}50%{transform:scaleY(1)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<g clip-path="url(#edge)">
+<rect x="0" y="0" width="1120" height="248" rx="0" fill="url(#bg)" />
+<g transform="translate(192 124) rotate(0) scale(1)"><rect x="-113" y="-75" width="226" height="150" rx="17" fill="#111c37" stroke="#6e91d6" stroke-width="3" stroke-linejoin="round"/><circle cx="-88" cy="-52" r="5" fill="#ff8a70" /><circle cx="-70" cy="-52" r="5" fill="#ffce63" /><circle cx="-52" cy="-52" r="5" fill="#7be1cb" /><path d="M-52 -12L-76 9L-52 30M17 -12L41 9L17 30M-8 -20L-25 38" stroke="#9bddd4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" /><path d="M60 35H82" stroke="#ffce63" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /></g><g transform="translate(364 124) rotate(0) scale(1)"><path d="M-41 0H38M24 -12L38 0L24 12" stroke="#81affd" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /></g><g transform="translate(560 125) rotate(0) scale(1)"><path d="M-69 -30V42H-24M-69 3H-24M-69 -37H-24M-2 44H37V61H71" stroke="#8fabe1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><rect x="-98" y="-73" width="57" height="32" rx="7" fill="#7be1cb" /><rect x="-24" y="-53" width="114" height="30" rx="7" fill="#8dacf6" /><rect x="-24" y="-12" width="89" height="30" rx="7" fill="#fff6df" /><rect x="-24" y="29" width="72" height="30" rx="7" fill="#ff8a70" /><rect x="66" y="50" width="47" height="22" rx="6" fill="#ffce63" /></g><g transform="translate(745 124) rotate(0) scale(1)"><path d="M-41 0H38M24 -12L38 0L24 12" stroke="#81affd" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /></g><g transform="translate(925 124) rotate(0) scale(1)"><rect x="-118" y="-75" width="236" height="150" rx="17" fill="#112d3c" stroke="#71d6b9" stroke-width="3" stroke-linejoin="round"/><rect x="-97" y="-49" width="85" height="8" rx="4" fill="#7be1cb" /><text x="-5" y="-4" fill="#fff6df" font-size="28" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" >After the rain</text><path d="M-96 20H90M-96 39H42" stroke="#acc4d0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" /></g>
+</g>
+</svg>
